@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Barba Sonic 2 — World &amp; Tile Studio</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-badge">S2</span>
+        <div>
+          <div class="brand-title">Barba World &amp; Tile Studio</div>
+          <div class="brand-sub" id="statusLine">Loading world…</div>
+        </div>
+      </div>
+
+      <nav class="mode-tabs" aria-label="Editor modes">
+        <button type="button" class="tab-btn active" data-mode="level">Level &amp; Entities</button>
+        <button type="button" class="tab-btn" data-mode="chunks">Chunks &amp; Blocks</button>
+        <button type="button" class="tab-btn" data-mode="tiles">8×8 Tiles &amp; Palette</button>
+        <button type="button" class="tab-btn" data-mode="world">World &amp; Order</button>
+      </nav>
+
+      <div class="topbar-selectors">
+        <label class="inline-field">
+          <span>Zone</span>
+          <select id="zoneSelect"></select>
+        </label>
+        <label class="inline-field">
+          <span>Act</span>
+          <select id="actSelect"></select>
+        </label>
+        <div class="status-pills" title="Toggle WIP vs Settled grouping">
+          <button type="button" class="pill-btn" id="toggleZoneStatus" data-status="wip">Zone: WIP</button>
+          <button type="button" class="pill-btn" id="toggleActStatus" data-status="wip">Level: WIP</button>
+          <button type="button" class="pill-btn" id="toggleGfxStatus" data-status="wip">Gfx: WIP</button>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="btn" id="saveBtn" title="Save current level & tileset (Ctrl+S)">Save</button>
+        <button type="button" class="btn" id="buildBtn">Build ROM</button>
+        <button type="button" class="btn primary" id="playBtn">Build &amp; Play</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- MODE 1: LEVEL & ENTITIES -->
+      <section class="mode-panel active" id="mode-level">
+        <aside class="tool-rail">
+          <div class="panel-section">
+            <h3>Tools</h3>
+            <div class="tool-grid">
+              <button type="button" class="tool-btn active" data-tool="paint" title="Paint 128×128 chunk (B)">Paint</button>
+              <button type="button" class="tool-btn" data-tool="erase" title="Erase to chunk 0 (E)">Erase</button>
+              <button type="button" class="tool-btn" data-tool="pick" title="Eyedropper chunk (I)">Pick</button>
+              <button type="button" class="tool-btn" data-tool="rect" title="Rectangle fill (R)">Rect</button>
+              <button type="button" class="tool-btn" data-tool="object" title="Select / Place Objects (O)">Objects</button>
+              <button type="button" class="tool-btn" data-tool="ring" title="Place Rings / Rupees (G)">Rupees</button>
+              <button type="button" class="tool-btn" data-tool="start" title="Move Start Position (S)">Start</button>
+            </div>
+          </div>
+
+          <div class="panel-section">
+            <h3>Target Layer</h3>
+            <div class="segmented">
+              <button type="button" class="seg-btn active" data-layer="fg">FG</button>
+              <button type="button" class="seg-btn" data-layer="bg">BG</button>
+            </div>
+          </div>
+
+          <div class="panel-section">
+            <h3>View Layers</h3>
+            <label class="check-row"><input type="checkbox" id="visBg" checked> Background (BG)</label>
+            <label class="check-row"><input type="checkbox" id="visFg" checked> Foreground (FG)</label>
+            <label class="check-row"><input type="checkbox" id="visCol"> Collision Overlay</label>
+            <label class="check-row"><input type="checkbox" id="visGrid" checked> 128px Chunk Grid</label>
+            <label class="check-row"><input type="checkbox" id="visObjs" checked> Objects &amp; Enemies</label>
+            <label class="check-row"><input type="checkbox" id="visRings" checked> Rupees / Rings</label>
+            <label class="check-row"><input type="checkbox" id="visBounds" checked> Camera Bounds</label>
+          </div>
+
+          <div class="panel-section">
+            <h3>Zoom &amp; History</h3>
+            <div class="zoom-row">
+              <button type="button" class="btn small" id="zoomOutBtn">−</button>
+              <span id="zoomLabel">100%</span>
+              <button type="button" class="btn small" id="zoomInBtn">+</button>
+            </div>
+            <div class="zoom-row">
+              <button type="button" class="btn small" id="undoBtn">Undo</button>
+              <button type="button" class="btn small" id="redoBtn">Redo</button>
+            </div>
+          </div>
+
+          <div class="panel-section" id="inspectorSection">
+            <h3>Inspector</h3>
+            <div id="inspectorBody" class="inspector-body">
+              <p class="muted">Click an object, rupee group, or edit level bounds below.</p>
+            </div>
+          </div>
+        </aside>
+
+        <div class="canvas-stage" id="levelStage">
+          <canvas id="levelCanvas"></canvas>
+          <div class="canvas-hud" id="levelHud">X: 0, Y: 0 | Chunk: 0, 0</div>
+        </div>
+
+        <aside class="palette-rail">
+          <div class="rail-header">
+            <h3>128×128 Chunks</h3>
+            <span id="selectedChunkLabel" class="badge">#00</span>
+          </div>
+          <div class="chunk-grid" id="chunkPalette"></div>
+        </aside>
+      </section>
+
+      <!-- MODE 2: CHUNKS & BLOCKS -->
+      <section class="mode-panel" id="mode-chunks">
+        <div class="split-studio">
+          <div class="studio-card">
+            <div class="card-head">
+              <h3>128×128 Chunk Composer <span id="chunkEditId" class="badge">#00</span></h3>
+              <button type="button" class="btn small" id="newChunkBtn">+ New Chunk</button>
+            </div>
+            <div class="chunk-editor-wrap">
+              <canvas id="chunkEditCanvas" width="384" height="384"></canvas>
+              <div class="controls-col">
+                <label class="check-row"><input type="checkbox" id="chunkBlkHFlip"> H-Flip Block</label>
+                <label class="check-row"><input type="checkbox" id="chunkBlkVFlip"> V-Flip Block</label>
+                <label class="stack-field">
+                  <span>Primary Collision (solid_1)</span>
+                  <select id="chunkSolid1">
+                    <option value="0">0 — None</option>
+                    <option value="1">1 — Top Solid</option>
+                    <option value="2">2 — Left/Right/Bottom</option>
+                    <option value="3">3 — All Solid</option>
+                  </select>
+                </label>
+                <label class="stack-field">
+                  <span>Secondary Collision (solid_2)</span>
+                  <select id="chunkSolid2">
+                    <option value="0">0 — None</option>
+                    <option value="1">1 — Top Solid</option>
+                    <option value="2">2 — Left/Right/Bottom</option>
+                    <option value="3">3 — All Solid</option>
+                  </select>
+                </label>
+                <p class="muted">Click or drag on the 8×8 chunk grid to paint the selected 16×16 block.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="studio-card">
+            <div class="card-head">
+              <h3>16×16 Block Library &amp; Composer <span id="blockEditId" class="badge">#000</span></h3>
+              <button type="button" class="btn small" id="newBlockBtn">+ New Block</button>
+            </div>
+            <div class="block-editor-row">
+              <canvas id="blockEditCanvas" width="128" height="128"></canvas>
+              <div class="controls-col">
+                <label class="stack-field">
+                  <span>Palette Line</span>
+                  <select id="blockPalLine">
+                    <option value="0">Line 0 (Barba/HUD)</option>
+                    <option value="1">Line 1</option>
+                    <option value="2" selected>Line 2 (BG/Terrain)</option>
+                    <option value="3">Line 3 (FG/Detail)</option>
+                  </select>
+                </label>
+                <label class="check-row"><input type="checkbox" id="blockTileHFlip"> H-Flip Tile</label>
+                <label class="check-row"><input type="checkbox" id="blockTileVFlip"> V-Flip Tile</label>
+                <label class="check-row"><input type="checkbox" id="blockTilePrio"> High Priority</label>
+              </div>
+            </div>
+            <div class="block-library" id="blockLibrary"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MODE 3: 8x8 TILES & PALETTE -->
+      <section class="mode-panel" id="mode-tiles">
+        <div class="split-studio">
+          <div class="studio-card">
+            <div class="card-head">
+              <h3>8×8 Tile Pixel Editor <span id="tileEditId" class="badge">#000</span></h3>
+              <button type="button" class="btn small" id="newTileBtn">+ New Tile</button>
+            </div>
+            <div class="tile-editor-wrap">
+              <canvas id="tileEditCanvas" width="256" height="256"></canvas>
+              <div class="controls-col">
+                <label class="stack-field">
+                  <span>Preview Palette Line</span>
+                  <select id="tilePreviewLine">
+                    <option value="0">Line 0</option>
+                    <option value="1">Line 1</option>
+                    <option value="2" selected>Line 2</option>
+                    <option value="3">Line 3</option>
+                  </select>
+                </label>
+                <div class="swatches-grid" id="tileColorSwatches"></div>
+                <p class="muted">Click/drag pixels on the 8×8 grid. Changes immediately update 16×16 blocks, 128×128 chunks, and the level canvas.</p>
+              </div>
+            </div>
+            <div class="tile-library" id="tileLibrary"></div>
+          </div>
+
+          <div class="studio-card">
+            <div class="card-head">
+              <h3>Genesis 0x0BGR Palette Editor</h3>
+              <span class="muted">3-bit per channel (0–7)</span>
+            </div>
+            <div id="paletteRows" class="palette-rows"></div>
+            <div class="color-sliders" id="colorSliders">
+              <h4>Selected Color: <span id="selColorLabel">Line 2, Index 1</span></h4>
+              <label class="slider-row"><span>Red</span><input type="range" id="rgbR" min="0" max="7" value="0"><span id="rgbRVal">0</span></label>
+              <label class="slider-row"><span>Green</span><input type="range" id="rgbG" min="0" max="7" value="0"><span id="rgbGVal">0</span></label>
+              <label class="slider-row"><span>Blue</span><input type="range" id="rgbB" min="0" max="7" value="0"><span id="rgbBVal">0</span></label>
+              <div class="hex-readout" id="genesisHex">$0000</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MODE 4: WORLD & CAMPAIGN ORDER -->
+      <section class="mode-panel" id="mode-world">
+        <div class="world-manager">
+          <div class="world-col">
+            <div class="card-head">
+              <h3>Zones &amp; Graphics Packs</h3>
+              <div class="filter-group">
+                <button type="button" class="seg-btn active" data-filter="all">All</button>
+                <button type="button" class="seg-btn" data-filter="wip">WIP</button>
+                <button type="button" class="seg-btn" data-filter="settled">Settled</button>
+                <button type="button" class="btn small primary" id="openAddZoneBtn">+ Custom Zone</button>
+              </div>
+            </div>
+            <div id="zoneCards" class="zone-cards"></div>
+          </div>
+
+          <div class="world-col">
+            <div class="card-head">
+              <h3>Campaign Progression Order</h3>
+              <span class="muted">Defines LevelOrder in ROM</span>
+            </div>
+            <div id="campaignList" class="campaign-list"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Add Custom Zone Dialog -->
+  <dialog id="addZoneDialog" class="studio-dialog">
+    <form method="dialog" id="addZoneForm">
+      <h3>Add Custom Zone</h3>
+      <label class="stack-field">
+        <span>Sonic 2 Internal Slot</span>
+        <select id="newZoneSlot"></select>
+      </label>
+      <label class="stack-field">
+        <span>Zone Title (Title Card)</span>
+        <input type="text" id="newZoneTitle" maxlength="24" placeholder="LOST WOODS" required>
+      </label>
+      <label class="stack-field">
+        <span>Level Select Name (max 14 chars)</span>
+        <input type="text" id="newZoneLevsel" maxlength="14" placeholder="LOST WOODS" required>
+      </label>
+      <label class="stack-field">
+        <span>Base Tileset</span>
+        <select id="newZoneTileset"></select>
+      </label>
+      <label class="stack-field">
+        <span>Number of Acts</span>
+        <select id="newZoneActs">
+          <option value="1">1 Act</option>
+          <option value="2" selected>2 Acts</option>
+        </select>
+      </label>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="cancelAddZoneBtn">Cancel</button>
+        <button type="submit" class="btn primary">Create Zone</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Build Output Dialog -->
+  <dialog id="buildDialog" class="studio-dialog wide">
+    <h3>ROM Build Output</h3>
+    <pre id="buildLog" class="build-log"></pre>
+    <div class="dialog-actions">
+      <button type="button" class="btn primary" id="closeBuildDialogBtn">Close</button>
+    </div>
+  </dialog>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

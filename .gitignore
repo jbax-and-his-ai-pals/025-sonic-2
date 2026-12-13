@@ -1,0 +1,7 @@
+# Clean source ROMs and build artifacts
+roms/
+build/
+play/*.gen
+__pycache__/
+*.pyc
+.tools/

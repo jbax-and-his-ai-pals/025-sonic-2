@@ -1,0 +1,8 @@
+{
+  "blastem": {
+    "url": "https://www.retrodev.com/blastem/blastem-win64-1.0.0.zip",
+    "sha256": "fa9d988e2c7d0eb7fa2ccda8337918c46b9dcd3106222fbcdb0020505f121908",
+    "version": "1.0.0",
+    "folder": "blastem"
+  }
+}
