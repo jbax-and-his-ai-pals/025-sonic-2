@@ -1,0 +1,298 @@
+{
+  "version": 1,
+  "zones": [
+    {
+      "id": "EHZ",
+      "s2_id": 0,
+      "title": "WESTERN HYRULE",
+      "levsel": "WESTERN HYRULE",
+      "status": "wip",
+      "graphics_status": "wip",
+      "tileset_source": "EHZ",
+      "custom": false,
+      "acts": [
+        {
+          "act": 1,
+          "key": "EHZ_1",
+          "name": "Act 1",
+          "status": "wip",
+          "modified": false
+        },
+        {
+          "act": 2,
+          "key": "EHZ_2",
+          "name": "Act 2",
+          "status": "wip",
+          "modified": false
+        }
+      ]
+    },
+    {
+      "id": "CPZ",
+      "s2_id": 13,
+      "title": "PARAPA PALACE",
+      "levsel": "PARAPA PALACE",
+      "status": "wip",
+      "graphics_status": "wip",
+      "tileset_source": "CPZ",
+      "custom": false,
+      "acts": [
+        {
+          "act": 1,
+          "key": "CPZ_1",
+          "name": "Act 1",
+          "status": "wip",
+          "modified": true
+        },
+        {
+          "act": 2,
+          "key": "CPZ_2",
+          "name": "Act 2",
+          "status": "wip",
+          "modified": false
+        }
+      ]
+    },
+    {
+      "id": "ARZ",
+      "s2_id": 15,
+      "title": "EASTERN HYRULE",
+      "levsel": "EASTERN HYRULE",
+      "status": "wip",
+      "graphics_status": "wip",
+      "tileset_source": "ARZ",
+      "custom": false,
+      "acts": [
+        {
+          "act": 1,
+          "key": "ARZ_1",
+          "name": "Act 1",
+          "status": "wip",
+          "modified": false
+        },
+        {
+          "act": 2,
+          "key": "ARZ_2",
+          "name": "Act 2",
+          "status": "wip",
+          "modified": false
+        }
+      ]
+    },
+    {
+      "id": "CNZ",
+      "s2_id": 12,
+      "title": "NABOORU TOWN",
+      "levsel": "NABOORU TOWN",
+      "status": "wip",
+      "graphics_status": "wip",
+      "tileset_source": "CNZ",
+      "custom": false,
+      "acts": [
+        {
+          "act": 1,
+          "key": "CNZ_1",
+          "name": "Act 1",
+          "status": "wip",
+          "modified": false
+        },
+        {
+          "act": 2,
+          "key": "CNZ_2",
+          "name": "Act 2",
+          "status": "wip",
+          "modified": false
+        }
+      ]
+    },
+    {
+      "id": "HTZ",
+      "s2_id": 7,
+      "title": "DEATH MOUNTAIN",
+      "levsel": "DEATH MOUNTAIN",
+      "status": "wip",
+      "graphics_status": "wip",
+      "tileset_source": "HTZ",
+      "custom": false,
+      "acts": [
+        {
+          "act": 1,
+          "key": "HTZ_1",
+          "name": "Act 1",
+          "status": "wip",
+          "modified": false
+        },
+        {
+          "act": 2,
+          "key": "HTZ_2",
+          "name": "Act 2",
+          "status": "wip",
+          "modified": false
+        }
+      ]
+    },
+    {
+      "id": "MCZ",
+      "s2_id": 11,
+      "title": "MAZE ISLAND",
+      "levsel": "MAZE ISLAND",
+      "status": "wip",
+      "graphics_status": "wip",
+      "tileset_source": "MCZ",
+      "custom": false,
+      "acts": [
+        {
+          "act": 1,
+          "key": "MCZ_1",
+          "name": "Act 1",
+          "status": "wip",
+          "modified": false
+        },
+        {
+          "act": 2,
+          "key": "MCZ_2",
+          "name": "Act 2",
+          "status": "wip",
+          "modified": false
+        }
+      ]
+    },
+    {
+      "id": "OOZ",
+      "s2_id": 10,
+      "title": "PARAPA DESERT",
+      "levsel": "PARAPA DESERT",
+      "status": "wip",
+      "graphics_status": "wip",
+      "tileset_source": "OOZ",
+      "custom": false,
+      "acts": [
+        {
+          "act": 1,
+          "key": "OOZ_1",
+          "name": "Act 1",
+          "status": "wip",
+          "modified": false
+        },
+        {
+          "act": 2,
+          "key": "OOZ_2",
+          "name": "Act 2",
+          "status": "wip",
+          "modified": false
+        }
+      ]
+    },
+    {
+      "id": "MTZ",
+      "s2_id": 4,
+      "title": "THREE EYE ROCK",
+      "levsel": "THREE EYE ROCK",
+      "status": "wip",
+      "graphics_status": "wip",
+      "tileset_source": "MTZ",
+      "custom": false,
+      "acts": [
+        {
+          "act": 1,
+          "key": "MTZ_1",
+          "name": "Act 1",
+          "status": "wip",
+          "modified": false
+        },
+        {
+          "act": 2,
+          "key": "MTZ_2",
+          "name": "Act 2",
+          "status": "wip",
+          "modified": false
+        }
+      ]
+    },
+    {
+      "id": "SCZ",
+      "s2_id": 16,
+      "title": "OCEAN CROSSING",
+      "levsel": "OCEAN CROSSING",
+      "status": "wip",
+      "graphics_status": "wip",
+      "tileset_source": "SCZ",
+      "custom": false,
+      "acts": [
+        {
+          "act": 1,
+          "key": "SCZ_1",
+          "name": "Act 1",
+          "status": "wip",
+          "modified": false
+        }
+      ]
+    },
+    {
+      "id": "WFZ",
+      "s2_id": 6,
+      "title": "VALLEY OF DEATH",
+      "levsel": "VALLEY DEATH",
+      "status": "wip",
+      "graphics_status": "wip",
+      "tileset_source": "WFZ",
+      "custom": false,
+      "acts": [
+        {
+          "act": 1,
+          "key": "WFZ_1",
+          "name": "Act 1",
+          "status": "wip",
+          "modified": false
+        }
+      ]
+    },
+    {
+      "id": "DEZ",
+      "s2_id": 14,
+      "title": "GREAT PALACE",
+      "levsel": "GREAT PALACE",
+      "status": "wip",
+      "graphics_status": "wip",
+      "tileset_source": "DEZ",
+      "custom": false,
+      "acts": [
+        {
+          "act": 1,
+          "key": "DEZ_1",
+          "name": "Act 1",
+          "status": "wip",
+          "modified": false
+        }
+      ]
+    }
+  ],
+  "campaign_order": [
+    "EHZ_1",
+    "EHZ_2",
+    "CPZ_1",
+    "CPZ_2",
+    "ARZ_1",
+    "ARZ_2",
+    "CNZ_1",
+    "CNZ_2",
+    "HTZ_1",
+    "HTZ_2",
+    "MCZ_1",
+    "MCZ_2",
+    "OOZ_1",
+    "OOZ_2",
+    "MTZ_1",
+    "MTZ_2",
+    "SCZ_1",
+    "WFZ_1",
+    "DEZ_1"
+  ],
+  "available_slots": [
+    "Z01",
+    "WZ",
+    "Z03",
+    "HPZ",
+    "Z09"
+  ]
+}

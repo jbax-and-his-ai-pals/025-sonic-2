@@ -61,6 +61,71 @@ ZONE_ASSETS: dict[str, dict[str, str]] = {
     "Z09":  {"pal": "barba/Pal_Grass.bin",          "art": "barba/GrassEncounter.kos",    "b16": "barba/GrassBlocks16.kos",          "b128": "barba/GrassChunks128.kos",          "col1": "collision/EHZ and HTZ primary 16x16 collision index.kos", "col2": "collision/EHZ and HTZ secondary 16x16 collision index.kos"},
 }
 
+# Hardware / engine limits grounded in s2disasm/s2.constants.asm
+LEVEL_LIMITS: dict[str, Any] = {
+    "layout_cols": 128,
+    "layout_rows": 16,
+    "chunk_px": 128,
+    "max_width_px": 128 * 128,   # 16,384 px
+    "max_height_px": 16 * 128,   # 2,048 px
+    "max_chunks": 256,           # Chunk_Table: ds.b $8000 (256 * 128B)
+    "max_blocks": 768,           # Block_Table: ds.w $C00 (768 * 8B)
+    "recommended_max_tiles": 960,  # ArtTile_ArtKos_LevelArt=$0000; keep below object/signpost art ($0434)
+    "screen_w": 320,
+    "screen_h": 224,
+    "signpost_default_offset_x": 160,  # Center of 320px screen past xend
+    "max_rings_per_group": 8,
+    "max_xend": 0x3FFF,
+    "max_yend": 0x0800,
+}
+
+# Complete catalog of ported Zelda II enemies & bosses mapped to true s2.constants.asm ObjIDs
+ENEMY_CATALOG: list[dict[str, Any]] = [
+    # Grass / Forest Encounter (Western Hyrule / EHZ)
+    {"id": 0x5C, "name": "Blue Bot", "s2_name": "Masher", "home_zone": "EHZ", "category": "Overworld", "art": "ArtNem_Bot.nem", "behavior": "Leaping slime (vertical pop-up)"},
+    {"id": 0x9D, "name": "Moblin", "s2_name": "Coconuts", "home_zone": "EHZ", "category": "Overworld", "art": "ArtNem_Moblin.nem", "behavior": "Throws projectiles from height"},
+    {"id": 0x4B, "name": "Ache", "s2_name": "Buzzer", "home_zone": "EHZ", "category": "Overworld", "art": "ArtNem_Ache.nem", "behavior": "Flying bat, swoops & shoots"},
+    # Parapa Palace (CPZ)
+    {"id": 0xA5, "name": "Octorok", "s2_name": "Spiny", "home_zone": "CPZ", "category": "Palace", "art": "ArtNem_Octorok.nem", "behavior": "Ground shooter (floor)"},
+    {"id": 0xA6, "name": "Octorok (Wall)", "s2_name": "SpinyOnWall", "home_zone": "CPZ", "category": "Palace", "art": "ArtNem_Octorok.nem", "behavior": "Wall-mounted shooter"},
+    {"id": 0xA7, "name": "Tektite", "s2_name": "Grabber", "home_zone": "CPZ", "category": "Palace", "art": "ArtNem_Tektite.nem", "behavior": "Drops from ceiling to grab"},
+    # Eastern Hyrule (ARZ)
+    {"id": 0x8C, "name": "Acheman", "s2_name": "Whisp", "home_zone": "ARZ", "category": "Swamp / Ruins", "art": "ArtNem_Acheman.nem", "behavior": "Chasing flying bat-man"},
+    {"id": 0x8D, "name": "Stalfos", "s2_name": "GrounderInWall", "home_zone": "ARZ", "category": "Swamp / Ruins", "art": "ArtNem_Stalfos.nem", "behavior": "Bursts from wall & patrols"},
+    {"id": 0x91, "name": "Bago-Bago", "s2_name": "ChopChop", "home_zone": "ARZ", "category": "Swamp / Ruins", "art": "ArtNem_BagoBago.nem", "behavior": "Leaping skeleton fish"},
+    # Nabooru Town (CNZ)
+    {"id": 0xC8, "name": "Iron Knuckle", "s2_name": "Crawl", "home_zone": "CNZ", "category": "Town / Guard", "art": "ArtNem_IronKnuckle.nem", "behavior": "Shielded knight; front blocks hits"},
+    # Death Mountain (HTZ)
+    {"id": 0x94, "name": "Death Mtn Hydra", "s2_name": "Rexon", "home_zone": "HTZ", "category": "Mountain", "art": "ArtNem_DeathHydra.nem", "behavior": "Segmented lava/rock serpent"},
+    {"id": 0x92, "name": "Death Mtn Tektite", "s2_name": "Spiker", "home_zone": "HTZ", "category": "Mountain", "art": "ArtNem_DeathTektite.nem", "behavior": "Launches spike projectile"},
+    {"id": 0x95, "name": "Death Mtn Bubble", "s2_name": "Sol", "home_zone": "HTZ", "category": "Mountain", "art": "ArtNem_DeathBubble.nem", "behavior": "Orbiting fireball core"},
+    # Maze Island (MCZ)
+    {"id": 0x9E, "name": "Maze Serpent", "s2_name": "Crawlton", "home_zone": "MCZ", "category": "Maze", "art": "ArtNem_MazeSerpent.nem", "behavior": "Lunging wall/ground serpent"},
+    {"id": 0xA3, "name": "Maze Bubble", "s2_name": "Flasher", "home_zone": "MCZ", "category": "Maze", "art": "ArtNem_MazeBubble.nem", "behavior": "Flashing electrified orb"},
+    # Parapa Desert (OOZ)
+    {"id": 0x4A, "name": "Desert Octorok", "s2_name": "Octus", "home_zone": "OOZ", "category": "Desert", "art": "ArtNem_DesertOctorok.nem", "behavior": "Hovering shooter"},
+    {"id": 0x50, "name": "Desert Ache", "s2_name": "Aquis", "home_zone": "OOZ", "category": "Desert", "art": "ArtNem_DesertAche.nem", "behavior": "Flying swooper & projectile"},
+    # Three Eye Rock (MTZ)
+    {"id": 0xA1, "name": "Fokka", "s2_name": "Slicer", "home_zone": "MTZ", "category": "Dark Palace", "art": "ArtNem_ThreeEyeFokka.nem", "behavior": "Flying sword-throwing knight"},
+    {"id": 0x9F, "name": "Three-Eye Knuckle", "s2_name": "Shellcracker", "home_zone": "MTZ", "category": "Dark Palace", "art": "ArtNem_ThreeEyeKnuckle.nem", "behavior": "Long-reach armored knight"},
+    {"id": 0xA4, "name": "Three-Eye Bubble", "s2_name": "Asteron", "home_zone": "MTZ", "category": "Dark Palace", "art": "ArtNem_ThreeEyeBubble.nem", "behavior": "Explodes into radial sparks"},
+    # Ocean Crossing (SCZ)
+    {"id": 0x9A, "name": "Sea Octorok", "s2_name": "Turtloid", "home_zone": "SCZ", "category": "Ocean", "art": "ArtNem_SeaOctorok.nem", "behavior": "Gliding sea shooter"},
+    {"id": 0x99, "name": "Sky Tektite", "s2_name": "Nebula", "home_zone": "SCZ", "category": "Ocean", "art": "ArtNem_SkyTektite.nem", "behavior": "Aerial divebomber"},
+    # Valley of Death (WFZ)
+    {"id": 0xAD, "name": "Wizzrobe Base", "s2_name": "CluckerBase", "home_zone": "WFZ", "category": "Valley", "art": "ArtNem_ValleyWizzrobe.nem", "behavior": "Stationary spell turret"},
+    {"id": 0xAE, "name": "Wizzrobe", "s2_name": "Clucker", "home_zone": "WFZ", "category": "Valley", "art": "ArtNem_ValleyWizzrobe.nem", "behavior": "Pop-up magic shooter"},
+    # Bosses
+    {"id": 0x56, "name": "Link Boss (EHZ)", "s2_name": "EHZBoss", "home_zone": "EHZ", "category": "Boss", "art": "ArtNem_EggpodEHZ.nem", "behavior": "Western Hyrule Act 2 boss"},
+    {"id": 0x5D, "name": "Link Boss (CPZ)", "s2_name": "CPZBoss", "home_zone": "CPZ", "category": "Boss", "art": "ArtNem_Eggpod.nem", "behavior": "Parapa Palace boss"},
+    {"id": 0x89, "name": "Link Boss (ARZ)", "s2_name": "ARZBoss", "home_zone": "ARZ", "category": "Boss", "art": "ArtNem_Eggpod.nem", "behavior": "Eastern Hyrule boss"},
+    {"id": 0x51, "name": "Link Boss (CNZ)", "s2_name": "CNZBoss", "home_zone": "CNZ", "category": "Boss", "art": "ArtNem_Eggpod.nem", "behavior": "Nabooru Town boss"},
+    {"id": 0x52, "name": "Link Boss (HTZ)", "s2_name": "HTZBoss", "home_zone": "HTZ", "category": "Boss", "art": "ArtNem_HTZBoss.nem", "behavior": "Death Mountain boss"},
+    {"id": 0x57, "name": "Link Boss (MCZ)", "s2_name": "MCZBoss", "home_zone": "MCZ", "category": "Boss", "art": "ArtNem_Eggpod.nem", "behavior": "Maze Island boss"},
+    {"id": 0x55, "name": "Link Boss (OOZ)", "s2_name": "OOZBoss", "home_zone": "OOZ", "category": "Boss", "art": "ArtNem_OOZBoss.nem", "behavior": "Parapa Desert boss"},
+    {"id": 0x54, "name": "Link Boss (MTZ)", "s2_name": "MTZBoss", "home_zone": "MTZ", "category": "Boss", "art": "ArtNem_Eggpod.nem", "behavior": "Three Eye Rock boss"},
+]
+
 # Common Sonic 2 / Barba Object IDs for human-readable labels in the editor
 OBJECT_NAMES: dict[int, str] = {
     0x03: "Layer Switcher",
@@ -80,28 +145,12 @@ OBJECT_NAMES: dict[int, str] = {
     0x2B: "Floating Platform",
     0x32: "Spikes",
     0x33: "Spring (Red/Yellow)",
-    0x3E: "Egg Prison / Capsule",
+    0x3E: "Palace Vault (Capsule)",
     0x40: "Pressure Spring",
     0x41: "Diagonal Spring",
-    0x51: "EHZ/Grass Boss",
-    0x56: "HTZ/Mountain Boss",
-    0x57: "CPZ/Parapa Boss",
-    0x5D: "DEZ/Great Palace Boss",
-    0x74: "Buzzer / Wasp",
     0x79: "Starpost (Checkpoint)",
-    0x8C: "Whisp",
-    0x8D: "Grounder",
-    0x8E: "Chop Chop",
-    0x90: "Spiny",
-    0x94: "Rexon",
-    0x98: "Grabber",
-    0x9E: "Crawl",
-    0xA3: "Flasher",
-    0xA5: "Asteron",
-    0xA6: "Shellcracker",
-    0xA7: "Slicer",
-    0xBF: "Masher",
-    0xC0: "Coconuts",
+    **{e["id"]: f"{e['name']} ({e['s2_name']})" for e in ENEMY_CATALOG},
+    0x8E: "Stalfos (Wall 2)",
 }
 
 

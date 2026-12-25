@@ -4,9 +4,11 @@ from __future__ import annotations
 import argparse
 import json
 import mimetypes
+import struct
 import subprocess
 import sys
 import webbrowser
+import zlib
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -19,7 +21,11 @@ UI_DIR = TOOLS_DIR / "editor_ui"
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
+from barba_art import GENESIS_PAL0_RGB  # noqa: E402
+from sonic_codecs import decompress_nemesis  # noqa: E402
 from studio_data import (  # noqa: E402
+    ENEMY_CATALOG,
+    LEVEL_LIMITS,
     OBJECT_NAMES,
     S2_ZONE_SLOTS,
     ZONE_BY_ID,
@@ -30,6 +36,115 @@ from studio_data import (  # noqa: E402
     save_tileset,
     save_world_config,
 )
+from z2_tiles import list_z2_banks, read_z2_bank, read_z2_encounters  # noqa: E402
+
+_ENEMY_SPRITE_CACHE: dict[str, bytes] = {}
+
+# First-frame (cols, rows) in column-major 8x8 tiles for clean enemy thumbnails.
+_ENEMY_FRAME_GRID: dict[str, tuple[int, int]] = {
+    "ArtNem_Bot.nem": (3, 3),
+    "ArtNem_Moblin.nem": (3, 3),
+    "ArtNem_Ache.nem": (3, 3),
+    "ArtNem_Octorok.nem": (3, 3),
+    "ArtNem_Tektite.nem": (3, 3),
+    "ArtNem_Acheman.nem": (2, 3),
+    "ArtNem_Stalfos.nem": (4, 4),
+    "ArtNem_BagoBago.nem": (3, 3),
+    "ArtNem_IronKnuckle.nem": (4, 4),
+    "ArtNem_DeathHydra.nem": (3, 3),
+    "ArtNem_DeathTektite.nem": (3, 3),
+    "ArtNem_DeathBubble.nem": (2, 2),
+    "ArtNem_MazeSerpent.nem": (2, 2),
+    "ArtNem_MazeBubble.nem": (3, 3),
+    "ArtNem_DesertOctorok.nem": (3, 3),
+    "ArtNem_DesertAche.nem": (3, 3),
+    "ArtNem_ThreeEyeFokka.nem": (4, 4),
+    "ArtNem_ThreeEyeKnuckle.nem": (4, 4),
+    "ArtNem_ThreeEyeBubble.nem": (2, 2),
+    "ArtNem_SeaOctorok.nem": (3, 3),
+    "ArtNem_SkyTektite.nem": (3, 3),
+    "ArtNem_ValleyWizzrobe.nem": (3, 3),
+    "ArtNem_EggpodEHZ.nem": (4, 4),
+    "ArtNem_Eggpod.nem": (4, 4),
+    "ArtNem_HTZBoss.nem": (4, 4),
+    "ArtNem_OOZBoss.nem": (4, 4),
+}
+
+
+def _render_enemy_sprite_png(art_name: str, root: Path) -> bytes:
+    """Render first frame of a compiled Genesis Nemesis enemy sprite as a transparent PNG."""
+    if art_name in _ENEMY_SPRITE_CACHE:
+        return _ENEMY_SPRITE_CACHE[art_name]
+
+    # Restrict strictly to known enemy art filenames from ENEMY_CATALOG
+    allowed = {e["art"] for e in ENEMY_CATALOG}
+    if art_name not in allowed:
+        raise FileNotFoundError(f"Unknown enemy sprite: {art_name}")
+
+    nem_path = root / "s2disasm" / "barba" / art_name
+    if not nem_path.is_file():
+        raise FileNotFoundError(f"Missing sprite file: {nem_path}")
+
+    raw = decompress_nemesis(nem_path.read_bytes())
+    n_tiles = len(raw) // 32
+    cols, rows = _ENEMY_FRAME_GRID.get(art_name, (3, 3))
+    while cols * rows > n_tiles and cols > 1:
+        cols -= 1
+    while cols * rows > n_tiles and rows > 1:
+        rows -= 1
+
+    # Render in column-major order (standard Genesis sprite layout), cropped to non-empty pixels
+    w = cols * 8
+    h = rows * 8
+    pixels = [[(0, 0, 0, 0)] * w for _ in range(h)]
+    min_x, min_y, max_x, max_y = w, h, -1, -1
+
+    for tx in range(cols):
+        for ty in range(rows):
+            tid = tx * rows + ty
+            if tid >= n_tiles:
+                continue
+            off = tid * 32
+            for py in range(8):
+                for px in range(8):
+                    b = raw[off + py * 4 + (px // 2)]
+                    idx = (b >> 4) if (px % 2 == 0) else (b & 0x0F)
+                    if idx == 0:
+                        continue
+                    r, g, bl, _ = GENESIS_PAL0_RGB.get(idx, (255, 255, 255, 255))
+                    gx = tx * 8 + px
+                    gy = ty * 8 + py
+                    pixels[gy][gx] = (r, g, bl, 255)
+                    if gx < min_x: min_x = gx
+                    if gy < min_y: min_y = gy
+                    if gx > max_x: max_x = gx
+                    if gy > max_y: max_y = gy
+
+    if max_x >= min_x and max_y >= min_y:
+        pad = 1
+        x0 = max(0, min_x - pad)
+        y0 = max(0, min_y - pad)
+        x1 = min(w - 1, max_x + pad)
+        y1 = min(h - 1, max_y + pad)
+        cropped = [row[x0 : x1 + 1] for row in pixels[y0 : y1 + 1]]
+    else:
+        cropped = pixels
+
+    cw = len(cropped[0])
+    ch = len(cropped)
+    raw_scan = bytearray()
+    for row in cropped:
+        raw_scan.append(0)
+        for r, g, bl, a in row:
+            raw_scan.extend((r, g, bl, a))
+
+    def _chunk(tag: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+    ihdr = struct.pack(">IIBBBBB", cw, ch, 8, 6, 0, 0, 0)
+    png = b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", ihdr) + _chunk(b"IDAT", zlib.compress(bytes(raw_scan), 6)) + _chunk(b"IEND", b"")
+    _ENEMY_SPRITE_CACHE[art_name] = png
+    return png
 
 
 def _find_blastem(root: Path) -> Path | None:
@@ -95,6 +210,8 @@ class StudioHandler(BaseHTTPRequestHandler):
                 self._send_json({
                     "config": cfg,
                     "object_names": {f"{k:02X}": v for k, v in OBJECT_NAMES.items()},
+                    "enemy_catalog": ENEMY_CATALOG,
+                    "level_limits": LEVEL_LIMITS,
                     "zone_slots": S2_ZONE_SLOTS,
                     "blastem_available": _find_blastem(ROOT) is not None,
                 })
@@ -114,6 +231,34 @@ class StudioHandler(BaseHTTPRequestHandler):
                     _, _, zone_id = parts
                     data = decode_tileset(zone_id, ROOT)
                     self._send_json(data)
+                    return
+
+            if path == "/api/z2/banks":
+                self._send_json(list_z2_banks(ROOT))
+                return
+
+            if path == "/api/z2/encounters":
+                self._send_json(read_z2_encounters(ROOT))
+                return
+
+            if path.startswith("/api/enemy-sprite/"):
+                parts = path.strip("/").split("/")
+                if len(parts) == 3:
+                    art_name = parts[2]
+                    png = _render_enemy_sprite_png(art_name, ROOT)
+                    self.send_response(HTTPStatus.OK)
+                    self.send_header("Content-Type", "image/png")
+                    self.send_header("Content-Length", str(len(png)))
+                    self.send_header("Cache-Control", "max-age=300")
+                    self.end_headers()
+                    self.wfile.write(png)
+                    return
+
+            if path.startswith("/api/z2/bank/"):
+                parts = path.strip("/").split("/")
+                if len(parts) == 4:
+                    bank_id = int(parts[3])
+                    self._send_json(read_z2_bank(bank_id, ROOT))
                     return
 
             # Static files from tools/editor_ui/

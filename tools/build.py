@@ -30,6 +30,7 @@ from parapa_palace import compile_parapa_palace
 from studio_compile import compile_studio_overrides
 from three_eye_rock import compile_three_eye_rock
 from valley_of_death import compile_valley_of_death
+from z2_music import compile_z2_music
 
 ROOT = Path(__file__).resolve().parents[1]
 S2DISASM_DIR = ROOT / "s2disasm"
@@ -132,6 +133,13 @@ def build(root: Path = ROOT) -> Path:
         root / "build" / "loot-preview.png",
     )
     studio_info = compile_studio_overrides(root)
+    music_info = compile_z2_music(
+        z2_path,
+        root / "s2disasm",
+        root / "build" / "music",
+        write_rom_asm=True,
+        render_wavs=False,
+    )
 
     built_bin = _run_s2disasm_build()
     out_bytes = built_bin.read_bytes()
@@ -179,6 +187,7 @@ def build(root: Path = ROOT) -> Path:
         "ocean_crossing": ocean_info,
         "valley_of_death": valley_info,
         "great_palace": great_palace_info,
+        "music": music_info,
     }
     (build_dir / "build-report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     return out_rom

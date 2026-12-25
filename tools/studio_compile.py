@@ -105,9 +105,89 @@ def _compile_level_override(lvl_path: Path, out_dir: Path) -> dict[str, Any]:
     }
 
 
+ZONE_TILESET_LABELS: dict[str, dict[str, str]] = {
+    "EHZ":  {"art": "ArtKos_GrassEncounter", "b16": "BM16_Grass",          "b128": "BM128_Grass",          "pal": "Pal_Grass"},
+    "CPZ":  {"art": "ArtKos_ParapaPalace",   "b16": "BM16_Parapa",         "b128": "BM128_Parapa",         "pal": "Pal_CPZ"},
+    "ARZ":  {"art": "ArtKos_EasternHyrule",  "b16": "BM16_EasternHyrule",  "b128": "BM128_EasternHyrule",  "pal": "Pal_ARZ"},
+    "CNZ":  {"art": "ArtKos_NabooruTown",    "b16": "BM16_NabooruTown",    "b128": "BM128_NabooruTown",    "pal": "Pal_CNZ"},
+    "HTZ":  {"art": "ArtKos_DeathMountain",  "b16": "BM16_DeathMountain",  "b128": "BM128_DeathMountain",  "pal": "Pal_HTZ"},
+    "MCZ":  {"art": "ArtKos_MazeIsland",     "b16": "BM16_MazeIsland",     "b128": "BM128_MazeIsland",     "pal": "Pal_MCZ"},
+    "OOZ":  {"art": "ArtKos_ParapaDesert",   "b16": "BM16_ParapaDesert",   "b128": "BM128_ParapaDesert",   "pal": "Pal_OOZ"},
+    "MTZ":  {"art": "ArtKos_ThreeEyeRock",   "b16": "BM16_ThreeEyeRock",   "b128": "BM128_ThreeEyeRock",   "pal": "Pal_MTZ"},
+    "MTZ3": {"art": "ArtKos_ThreeEyeRock",   "b16": "BM16_ThreeEyeRock",   "b128": "BM128_ThreeEyeRock",   "pal": "Pal_MTZ"},
+    "SCZ":  {"art": "ArtKos_OceanCrossing",  "b16": "BM16_OceanCrossing",  "b128": "BM128_OceanCrossing",  "pal": "Pal_SCZ"},
+    "WFZ":  {"art": "ArtKos_ValleyOfDeath",  "b16": "BM16_ValleyOfDeath",  "b128": "BM128_ValleyOfDeath",  "pal": "Pal_WFZ"},
+    "DEZ":  {"art": "ArtKos_GreatPalace",    "b16": "BM16_GreatPalace",    "b128": "BM128_GreatPalace",    "pal": "Pal_DEZ"},
+}
+
+
 def _patch_bin_include(asm_text: str, label: str, new_rel_path: str) -> str:
-    pattern = rf"^({re.escape(label)}:\s*BINCLUDE\s*\")([^\"]+)(\".*)$"
-    return re.sub(pattern, rf"\g<1>{new_rel_path}\g<3>", asm_text, count=1, flags=re.M)
+    # Supports both `Label: BINCLUDE "path"` and `Label label *\n\tBINCLUDE "path"`
+    pattern_inline = rf"^({re.escape(label)}:\s*BINCLUDE\s*\")([^\"]+)(\".*)$"
+    updated, count = re.subn(pattern_inline, rf"\g<1>{new_rel_path}\g<3>", asm_text, count=1, flags=re.M)
+    if count:
+        return updated
+    pattern_block = rf"^({re.escape(label)}\s+label\s+\*[^\n]*\n\s*BINCLUDE\s*\")([^\"]+)(\".*)$"
+    return re.sub(pattern_block, rf"\g<1>{new_rel_path}\g<3>", asm_text, count=1, flags=re.M)
+
+
+def _fmt_asm_word(val: int) -> str:
+    v = int(val)
+    if v < 0:
+        return f"-${abs(v):X}"
+    return f"${v:X}"
+
+
+def _patch_level_size(asm_text: str, zone_id: str, act: int, bounds: dict[str, int]) -> str:
+    """Update a single act's (xstart, xend, ystart, yend) entry in LevelSize."""
+    slot_idx = next((i for i, z in enumerate(S2_ZONE_SLOTS) if z["id"] == zone_id), None)
+    if slot_idx is None or act not in (1, 2):
+        return asm_text
+    target_idx = slot_idx * 2 + (act - 1)
+
+    m = re.search(r"(LevelSize:\s*zoneOrderedTable[^\n]*\n)(.*?)(\n\s*zoneTableEnd)", asm_text, re.S)
+    if not m:
+        return asm_text
+
+    body = m.group(2)
+    entry_re = re.compile(
+        r"(\tzoneTableEntry\.w\s+)([^\s,]+)(\s*,\s*)([^\s,]+)(\s*,\s*)([^\s,]+)(\s*,\s*)([^\s;]+)"
+    )
+    matches = list(entry_re.finditer(body))
+    if target_idx >= len(matches):
+        return asm_text
+
+    em = matches[target_idx]
+    xs = _fmt_asm_word(bounds.get("xstart", 0))
+    xe = _fmt_asm_word(bounds.get("xend", 0x2800))
+    ys = _fmt_asm_word(bounds.get("ystart", 0))
+    ye = _fmt_asm_word(bounds.get("yend", 0x720))
+    repl = f"{em.group(1)}{xs}{em.group(3)}{xe}{em.group(5)}{ys}{em.group(7)}{ye}"
+    new_body = body[: em.start()] + repl + body[em.end() :]
+    return asm_text[: m.start(2)] + new_body + asm_text[m.end(2) :]
+
+
+def _patch_start_location(asm_text: str, zone_id: str, act: int, new_rel_path: str) -> str:
+    """Update a single act's zoneTableBinEntry path in StartLocations."""
+    slot_idx = next((i for i, z in enumerate(S2_ZONE_SLOTS) if z["id"] == zone_id), None)
+    if slot_idx is None or act not in (1, 2):
+        return asm_text
+    target_idx = slot_idx * 2 + (act - 1)
+
+    m = re.search(r"(StartLocations:\s*zoneOrderedTable[^\n]*\n)(.*?)(\n\s*zoneTableEnd)", asm_text, re.S)
+    if not m:
+        return asm_text
+
+    body = m.group(2)
+    entry_re = re.compile(r'(\tzoneTableBinEntry\s+2\s*,\s*")([^"]+)(")')
+    matches = list(entry_re.finditer(body))
+    if target_idx >= len(matches):
+        return asm_text
+
+    em = matches[target_idx]
+    repl = f'{em.group(1)}{new_rel_path}{em.group(3)}'
+    new_body = body[: em.start()] + repl + body[em.end() :]
+    return asm_text[: m.start(2)] + new_body + asm_text[m.end(2) :]
 
 
 def _patch_level_order(asm_text: str, campaign_order: list[str]) -> str:
@@ -200,6 +280,18 @@ def compile_studio_overrides(root: Path) -> dict[str, Any]:
         asm_text = _patch_bin_include(asm_text, lvl_lbl, lvl["layout"])
         asm_text = _patch_bin_include(asm_text, obj_lbl, lvl["objects"])
         asm_text = _patch_bin_include(asm_text, rng_lbl, lvl["rings"])
+        asm_text = _patch_start_location(asm_text, zid, act, lvl["start"])
+        if lvl.get("bounds"):
+            asm_text = _patch_level_size(asm_text, zid, act, lvl["bounds"])
+
+    for zid, res in ts_files.items():
+        labels = ZONE_TILESET_LABELS.get(zid)
+        if not labels:
+            continue
+        for asset_key, path_obj in res.items():
+            lbl = labels.get(asset_key)
+            if lbl:
+                asm_text = _patch_bin_include(asm_text, lbl, f"barba/studio/{path_obj.name}")
 
     if custom_order:
         asm_text = _patch_level_order(asm_text, cfg["campaign_order"])

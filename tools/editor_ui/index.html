@@ -20,8 +20,7 @@
 
       <nav class="mode-tabs" aria-label="Editor modes">
         <button type="button" class="tab-btn active" data-mode="level">Level &amp; Entities</button>
-        <button type="button" class="tab-btn" data-mode="chunks">Chunks &amp; Blocks</button>
-        <button type="button" class="tab-btn" data-mode="tiles">8×8 Tiles &amp; Palette</button>
+        <button type="button" class="tab-btn" data-mode="studio">Tile Studio (128 → 16 → 8)</button>
         <button type="button" class="tab-btn" data-mode="world">World &amp; Order</button>
       </nav>
 
@@ -42,6 +41,9 @@
       </div>
 
       <div class="topbar-actions">
+        <button type="button" class="btn small" id="globalUndoBtn" title="Undo (Ctrl+Z)" disabled>Undo</button>
+        <button type="button" class="btn small" id="globalRedoBtn" title="Redo (Ctrl+Y)" disabled>Redo</button>
+        <button type="button" class="btn small" id="revertBtn" title="Discard unsaved changes and reload from disk" disabled>Revert</button>
         <button type="button" class="btn" id="saveBtn" title="Save current level & tileset (Ctrl+S)">Save</button>
         <button type="button" class="btn" id="buildBtn">Build ROM</button>
         <button type="button" class="btn primary" id="playBtn">Build &amp; Play</button>
@@ -55,14 +57,17 @@
           <div class="panel-section">
             <h3>Tools</h3>
             <div class="tool-grid">
-              <button type="button" class="tool-btn active" data-tool="paint" title="Paint 128×128 chunk (B)">Paint</button>
+              <button type="button" class="tool-btn active" data-tool="paint" title="Paint 128×128 chunk (B) — Double-click to edit tile">Paint</button>
+              <button type="button" class="tool-btn" data-tool="inspect" title="Point at a 128→16→8 tile to jump straight into editing (V)">Inspect / Edit</button>
               <button type="button" class="tool-btn" data-tool="erase" title="Erase to chunk 0 (E)">Erase</button>
               <button type="button" class="tool-btn" data-tool="pick" title="Eyedropper chunk (I)">Pick</button>
               <button type="button" class="tool-btn" data-tool="rect" title="Rectangle fill (R)">Rect</button>
               <button type="button" class="tool-btn" data-tool="object" title="Select / Place Objects (O)">Objects</button>
               <button type="button" class="tool-btn" data-tool="ring" title="Place Rings / Rupees (G)">Rupees</button>
               <button type="button" class="tool-btn" data-tool="start" title="Move Start Position (S)">Start</button>
+              <button type="button" class="tool-btn" data-tool="end" title="Move Level End (xend) &amp; Signpost (X)">End / Sign</button>
             </div>
+            <p class="muted tip-line">Tip: Use <strong>End / Sign</strong> to reposition the level end &amp; signpost together. Double-click any chunk to drill into its tiles.</p>
           </div>
 
           <div class="panel-section">
@@ -103,6 +108,13 @@
               <p class="muted">Click an object, rupee group, or edit level bounds below.</p>
             </div>
           </div>
+
+          <div class="panel-section" id="limitsSection">
+            <h3>Level Limits &amp; Budget</h3>
+            <div id="limitsBody" class="limits-body">
+              <p class="muted">Loading limits…</p>
+            </div>
+          </div>
         </aside>
 
         <div class="canvas-stage" id="levelStage">
@@ -111,59 +123,156 @@
         </div>
 
         <aside class="palette-rail">
-          <div class="rail-header">
-            <h3>128×128 Chunks</h3>
-            <span id="selectedChunkLabel" class="badge">#00</span>
+          <div class="rail-header rail-tabs-header">
+            <div class="segmented compact">
+              <button type="button" class="seg-btn active" data-rail-tab="chunks">Chunks</button>
+              <button type="button" class="seg-btn" data-rail-tab="enemies">Enemies</button>
+            </div>
+            <div class="rail-header-actions" id="chunkRailActions">
+              <span id="selectedChunkLabel" class="badge">#00</span>
+              <button type="button" class="btn small primary" id="editSelectedChunkBtn" title="Open selected chunk in Tile Studio">Edit →</button>
+            </div>
           </div>
-          <div class="chunk-grid" id="chunkPalette"></div>
+          <div class="rail-pane active" id="rail-chunks">
+            <div class="chunk-grid" id="chunkPalette"></div>
+          </div>
+          <div class="rail-pane" id="rail-enemies">
+            <div class="enemy-panel">
+              <div class="enemy-subhead">
+                <strong>In This Level</strong>
+                <span class="muted" id="levelEnemyCount">0 enemies</span>
+              </div>
+              <div id="levelEnemyRoster" class="enemy-roster"></div>
+              <div class="enemy-subhead">
+                <strong>Ported Zelda II Enemies</strong>
+                <span class="muted">Click to place</span>
+              </div>
+              <div id="enemyCatalogList" class="enemy-catalog"></div>
+            </div>
+          </div>
         </aside>
       </section>
 
-      <!-- MODE 2: CHUNKS & BLOCKS -->
-      <section class="mode-panel" id="mode-chunks">
-        <div class="split-studio">
-          <div class="studio-card">
-            <div class="card-head">
-              <h3>128×128 Chunk Composer <span id="chunkEditId" class="badge">#00</span></h3>
-              <button type="button" class="btn small" id="newChunkBtn">+ New Chunk</button>
-            </div>
-            <div class="chunk-editor-wrap">
-              <canvas id="chunkEditCanvas" width="384" height="384"></canvas>
-              <div class="controls-col">
-                <label class="check-row"><input type="checkbox" id="chunkBlkHFlip"> H-Flip Block</label>
-                <label class="check-row"><input type="checkbox" id="chunkBlkVFlip"> V-Flip Block</label>
-                <label class="stack-field">
-                  <span>Primary Collision (solid_1)</span>
-                  <select id="chunkSolid1">
-                    <option value="0">0 — None</option>
-                    <option value="1">1 — Top Solid</option>
-                    <option value="2">2 — Left/Right/Bottom</option>
-                    <option value="3">3 — All Solid</option>
-                  </select>
-                </label>
-                <label class="stack-field">
-                  <span>Secondary Collision (solid_2)</span>
-                  <select id="chunkSolid2">
-                    <option value="0">0 — None</option>
-                    <option value="1">1 — Top Solid</option>
-                    <option value="2">2 — Left/Right/Bottom</option>
-                    <option value="3">3 — All Solid</option>
-                  </select>
-                </label>
-                <p class="muted">Click or drag on the 8×8 chunk grid to paint the selected 16×16 block.</p>
+      <!-- MODE 2: UNIFIED CONNECTED TILE STUDIO (WORLD → 128 → 16 → 8) -->
+      <section class="mode-panel" id="mode-studio">
+        <div class="studio-shell">
+          <!-- Drill-down breadcrumb & interaction bar -->
+          <div class="drill-bar">
+            <div class="breadcrumbs" aria-label="Tile hierarchy">
+              <button type="button" class="crumb-btn" id="crumbWorldBtn" title="Back to full Level view">
+                <span class="crumb-label">World</span>
+                <strong id="crumbWorldText">EHZ-1</strong>
+              </button>
+              <span class="crumb-sep">›</span>
+              <div class="crumb-chip active">
+                <span class="crumb-label">128×128 Chunk</span>
+                <strong id="crumbChunkText">#00</strong>
               </div>
+              <span class="crumb-sep">›</span>
+              <div class="crumb-chip active">
+                <span class="crumb-label">16×16 Block</span>
+                <strong id="crumbBlockText">#000</strong>
+              </div>
+              <span class="crumb-sep">›</span>
+              <div class="crumb-chip active">
+                <span class="crumb-label">8×8 Tile</span>
+                <strong id="crumbTileText">#000</strong>
+              </div>
+              <span class="crumb-meta" id="crumbMetaText">Line 2 • Used in 0 blocks</span>
+            </div>
+
+            <div class="drill-controls">
+              <span class="muted">Chunk/Block Click:</span>
+              <div class="segmented compact three">
+                <button type="button" class="seg-btn active" data-studio-action="select" title="Click inside 128 or 16 to pick & drill down (default)">Select / Drill</button>
+                <button type="button" class="seg-btn" data-studio-action="paint" title="Click to stamp the active block/tile with flip/flags">Stamp / Paint</button>
+                <button type="button" class="seg-btn z2-mode-btn" data-studio-action="z2" title="Click inside 128, 16, or 8 to stamp the selected literal Zelda II tile(s)">Stamp Z2</button>
+              </div>
+              <span class="badge z2-stamp-badge" id="z2StampBadge" hidden>Z2: none</span>
+              <label class="check-row" title="Outline every copy of the active block/tile so you can see shared edits">
+                <input type="checkbox" id="showSharedHighlights" checked>
+                Highlight copies
+              </label>
             </div>
           </div>
 
-          <div class="studio-card">
-            <div class="card-head">
-              <h3>16×16 Block Library &amp; Composer <span id="blockEditId" class="badge">#000</span></h3>
-              <button type="button" class="btn small" id="newBlockBtn">+ New Block</button>
+          <!-- Connected 4-stage live pipeline: World → 128×128 → 16×16 → 8×8 -->
+          <div class="pipeline-grid">
+            <!-- Stage 1: Live World Context -->
+            <div class="studio-card pipeline-card">
+              <div class="card-head">
+                <h3>1. World Context <span id="ctxPosBadge" class="badge">0, 0</span></h3>
+                <div class="mini-controls">
+                  <select id="ctxSpanSelect" title="Number of surrounding chunks to show">
+                    <option value="1">1×1</option>
+                    <option value="3" selected>3×3</option>
+                    <option value="5">5×3</option>
+                  </select>
+                  <button type="button" class="btn small" id="ctxLocateBtn" title="Find next placement of this chunk in the level">Find</button>
+                </div>
+              </div>
+              <div class="canvas-frame">
+                <canvas id="studioContextCanvas" width="384" height="384"></canvas>
+                <div class="canvas-caption" id="ctxHoverCaption">Click any spot to drill 128 → 16 → 8</div>
+              </div>
+              <div class="inline-checks">
+                <label class="check-row"><input type="checkbox" id="ctxShowBg" checked> BG</label>
+                <label class="check-row"><input type="checkbox" id="ctxShowFg" checked> FG</label>
+                <label class="check-row"><input type="checkbox" id="ctxShowGrid" checked> Grid</label>
+                <label class="check-row"><input type="checkbox" id="ctxShowCol"> Col</label>
+              </div>
             </div>
-            <div class="block-editor-row">
-              <canvas id="blockEditCanvas" width="128" height="128"></canvas>
-              <div class="controls-col">
-                <label class="stack-field">
+
+            <!-- Stage 2: 128×128 Chunk -->
+            <div class="studio-card pipeline-card">
+              <div class="card-head">
+                <h3>2. 128×128 Chunk <span id="chunkEditId" class="badge">#00</span></h3>
+                <button type="button" class="btn small" id="newChunkBtn">+ New</button>
+              </div>
+              <div class="canvas-frame">
+                <canvas id="chunkEditCanvas" width="320" height="320"></canvas>
+                <div class="canvas-caption" id="chunkHoverCaption">Point at a 16×16 block</div>
+              </div>
+              <div class="compact-form-grid">
+                <label class="check-row"><input type="checkbox" id="chunkBlkHFlip"> H-Flip</label>
+                <label class="check-row"><input type="checkbox" id="chunkBlkVFlip"> V-Flip</label>
+                <label class="stack-field compact">
+                  <span>Solid 1</span>
+                  <select id="chunkSolid1">
+                    <option value="0">0 None</option>
+                    <option value="1">1 Top</option>
+                    <option value="2">2 L/R/B</option>
+                    <option value="3">3 All</option>
+                  </select>
+                </label>
+                <label class="stack-field compact">
+                  <span>Solid 2</span>
+                  <select id="chunkSolid2">
+                    <option value="0">0 None</option>
+                    <option value="1">1 Top</option>
+                    <option value="2">2 L/R/B</option>
+                    <option value="3">3 All</option>
+                  </select>
+                </label>
+              </div>
+              <p class="muted card-hint">In <strong>Select</strong> mode click to drill; <strong>Shift+click</strong> (or Stamp) places the active block.</p>
+            </div>
+
+            <!-- Stage 3: 16×16 Block -->
+            <div class="studio-card pipeline-card">
+              <div class="card-head">
+                <h3>3. 16×16 Block <span id="blockEditId" class="badge">#000</span></h3>
+                <div class="mini-controls">
+                  <button type="button" class="btn small" id="cloneBlockBtn" title="Clone this 16×16 block and its 4 tiles into an independent copy">Clone</button>
+                  <button type="button" class="btn small" id="newBlockBtn">+ New</button>
+                </div>
+              </div>
+              <div class="canvas-frame block-frame">
+                <canvas id="blockEditCanvas" width="224" height="224"></canvas>
+                <div class="canvas-caption" id="blockHoverCaption">Point at an 8×8 tile</div>
+              </div>
+              <div class="compact-form-grid">
+                <label class="stack-field compact span-2">
                   <span>Palette Line</span>
                   <select id="blockPalLine">
                     <option value="0">Line 0 (Barba/HUD)</option>
@@ -172,61 +281,312 @@
                     <option value="3">Line 3 (FG/Detail)</option>
                   </select>
                 </label>
-                <label class="check-row"><input type="checkbox" id="blockTileHFlip"> H-Flip Tile</label>
-                <label class="check-row"><input type="checkbox" id="blockTileVFlip"> V-Flip Tile</label>
-                <label class="check-row"><input type="checkbox" id="blockTilePrio"> High Priority</label>
+                <label class="check-row"><input type="checkbox" id="blockTileHFlip"> H-Flip</label>
+                <label class="check-row"><input type="checkbox" id="blockTileVFlip"> V-Flip</label>
+                <label class="check-row span-2"><input type="checkbox" id="blockTilePrio"> High Priority</label>
               </div>
+              <p class="muted card-hint" id="blockUsageHint">Used in 0 chunks</p>
             </div>
-            <div class="block-library" id="blockLibrary"></div>
-          </div>
-        </div>
-      </section>
 
-      <!-- MODE 3: 8x8 TILES & PALETTE -->
-      <section class="mode-panel" id="mode-tiles">
-        <div class="split-studio">
-          <div class="studio-card">
-            <div class="card-head">
-              <h3>8×8 Tile Pixel Editor <span id="tileEditId" class="badge">#000</span></h3>
-              <button type="button" class="btn small" id="newTileBtn">+ New Tile</button>
-            </div>
-            <div class="tile-editor-wrap">
-              <canvas id="tileEditCanvas" width="256" height="256"></canvas>
-              <div class="controls-col">
-                <label class="stack-field">
-                  <span>Preview Palette Line</span>
+            <!-- Stage 4: 8×8 Tile Pixel Editor -->
+            <div class="studio-card pipeline-card tile-card">
+              <div class="card-head">
+                <h3>4. 8×8 Tile Pixels <span id="tileEditId" class="badge">#000</span></h3>
+                <div class="mini-controls">
+                  <span class="badge flip-badge" id="tileFlipBadge" hidden>FLIPPED</span>
+                  <button type="button" class="btn small" id="cloneTileBtn" title="Clone this 8×8 tile into an independent slot for the active quadrant">Clone</button>
+                  <button type="button" class="btn small" id="newTileBtn">+ New</button>
+                </div>
+              </div>
+              <div class="canvas-frame">
+                <canvas id="tileEditCanvas" width="256" height="256"></canvas>
+                <div class="canvas-caption" id="tileHoverCaption">Drag to paint • Right-click to pick color</div>
+              </div>
+              <div class="tile-tools-row">
+                <label class="inline-field">
+                  <span>Pal</span>
                   <select id="tilePreviewLine">
-                    <option value="0">Line 0</option>
-                    <option value="1">Line 1</option>
-                    <option value="2" selected>Line 2</option>
-                    <option value="3">Line 3</option>
+                    <option value="0">0</option>
+                    <option value="1">1</option>
+                    <option value="2" selected>2</option>
+                    <option value="3">3</option>
                   </select>
                 </label>
-                <div class="swatches-grid" id="tileColorSwatches"></div>
-                <p class="muted">Click/drag pixels on the 8×8 grid. Changes immediately update 16×16 blocks, 128×128 chunks, and the level canvas.</p>
+                <div class="tile-preview-strip" title="Actual size previews">
+                  <canvas id="tileMini1x" width="16" height="16"></canvas>
+                  <canvas id="tileMini2x" width="24" height="24"></canvas>
+                  <canvas id="tileMini4x" width="32" height="32"></canvas>
+                </div>
+              </div>
+              <div class="swatches-grid" id="tileColorSwatches"></div>
+              <div class="color-sliders compact-sliders" id="colorSliders">
+                <div class="slider-head">
+                  <span id="selColorLabel">Line 2, Index 1</span>
+                  <span class="hex-readout" id="genesisHex">$0000</span>
+                </div>
+                <label class="slider-row"><span>R</span><input type="range" id="rgbR" min="0" max="7" value="0"><span id="rgbRVal">0</span></label>
+                <label class="slider-row"><span>G</span><input type="range" id="rgbG" min="0" max="7" value="0"><span id="rgbGVal">0</span></label>
+                <label class="slider-row"><span>B</span><input type="range" id="rgbB" min="0" max="7" value="0"><span id="rgbBVal">0</span></label>
               </div>
             </div>
-            <div class="tile-library" id="tileLibrary"></div>
           </div>
 
-          <div class="studio-card">
-            <div class="card-head">
-              <h3>Genesis 0x0BGR Palette Editor</h3>
-              <span class="muted">3-bit per channel (0–7)</span>
+          <!-- Compact Library & Palette Tray -->
+          <div class="studio-tray" id="studioTray">
+            <div class="tray-tabs" role="tablist">
+              <button type="button" class="tray-tab active" data-tray="chunks">Chunks (128×128)</button>
+              <button type="button" class="tray-tab" data-tray="blocks">Blocks (16×16)</button>
+              <button type="button" class="tray-tab" data-tray="tiles">Tiles (8×8)</button>
+              <button type="button" class="tray-tab" data-tray="palette">All Palettes</button>
+              <button type="button" class="tray-tab z2-tab" data-tray="z2">Zelda II Tiles</button>
+              <button type="button" class="tray-tab cmp-tab" data-tray="compare">Compare 2 Tiles</button>
+              <span class="tray-summary muted" id="traySummary">Click any item to load it into the pipeline above.</span>
             </div>
-            <div id="paletteRows" class="palette-rows"></div>
-            <div class="color-sliders" id="colorSliders">
-              <h4>Selected Color: <span id="selColorLabel">Line 2, Index 1</span></h4>
-              <label class="slider-row"><span>Red</span><input type="range" id="rgbR" min="0" max="7" value="0"><span id="rgbRVal">0</span></label>
-              <label class="slider-row"><span>Green</span><input type="range" id="rgbG" min="0" max="7" value="0"><span id="rgbGVal">0</span></label>
-              <label class="slider-row"><span>Blue</span><input type="range" id="rgbB" min="0" max="7" value="0"><span id="rgbBVal">0</span></label>
-              <div class="hex-readout" id="genesisHex">$0000</div>
+            <div class="tray-panel active" id="tray-chunks">
+              <div class="studio-chunk-library" id="studioChunkLibrary"></div>
+            </div>
+            <div class="tray-panel" id="tray-blocks">
+              <div class="block-library" id="blockLibrary"></div>
+            </div>
+            <div class="tray-panel" id="tray-tiles">
+              <div class="tile-library" id="tileLibrary"></div>
+            </div>
+            <div class="tray-panel" id="tray-palette">
+              <div class="palette-tray-wrap">
+                <div id="paletteRows" class="palette-rows"></div>
+                <p class="muted">Select any swatch above to adjust its Genesis 0x0BGR channels in the 8×8 panel (3-bit per channel, 0–7). Edits update all previews immediately.</p>
+              </div>
+            </div>
+            <div class="tray-panel" id="tray-z2">
+              <div class="z2-tray-shell">
+                <div class="z2-mode-bar">
+                  <div class="segmented compact">
+                    <button type="button" class="seg-btn active" data-z2-mode="encounters">Encounter 16×16 Tiles</button>
+                    <button type="button" class="seg-btn" data-z2-mode="raw">Raw CHR Bank (8×8)</button>
+                  </div>
+                  <div id="z2EncounterChips" class="z2-chips"></div>
+                  <span class="muted z2-mode-hint" id="z2ModeHint">Click any 16×16 tile, then click or drag on the 128×128 Chunk above to paint.</span>
+                </div>
+
+                <!-- Mode A: Authentic 16x16 Encounter Metatiles -->
+                <div id="z2EncountersPane" class="z2-encounters-layout">
+                  <div class="z2-mt-grid-wrap">
+                    <div id="z2MetatileGrid" class="z2-mt-grid"></div>
+                  </div>
+                  <div class="z2-mt-inspector">
+                    <div class="z2-dual-preview">
+                      <div class="z2-prev-col">
+                        <canvas id="z2MtPreviewNes" width="64" height="64"></canvas>
+                        <span>NES Exact</span>
+                      </div>
+                      <div class="z2-prev-col">
+                        <canvas id="z2MtPreviewGen" width="64" height="64"></canvas>
+                        <span>Genesis</span>
+                      </div>
+                      <div class="z2-mt-meta">
+                        <strong id="z2MtTitle">Select a 16×16 tile</strong>
+                        <span class="muted" id="z2MtSub">CHR Bank 3</span>
+                        <span class="muted" id="z2MtBudget">Tiles: 0/1024 • Blocks: 0/1024</span>
+                      </div>
+                    </div>
+
+                    <div class="z2-map-box">
+                      <div class="z2-map-head">
+                        <label class="inline-field">
+                          <span>Gen Line</span>
+                          <select id="z2MtPalLineSelect">
+                            <option value="auto" selected>Auto (Best)</option>
+                            <option value="1">Line 1</option>
+                            <option value="2">Line 2</option>
+                            <option value="3">Line 3</option>
+                          </select>
+                        </label>
+                        <label class="check-row" title="Add exact 9-bit Genesis equivalents of the NES colors into unused palette slots">
+                          <input type="checkbox" id="z2MtExactColors" checked>
+                          Auto-add exact NES colors
+                        </label>
+                        <label class="check-row" title="Treat NES background color (0) as Genesis transparent index 0">
+                          <input type="checkbox" id="z2MtTrans0">
+                          BG = Transp.
+                        </label>
+                      </div>
+                      <div class="z2-color-status-row">
+                        <span class="z2-color-status" id="z2MtColorStatus">Exact match</span>
+                        <button type="button" class="btn small" id="z2MtSnapPalBtn" hidden title="Write exact NES colors into unused slots of the target Genesis palette line">Snap Line to Exact NES</button>
+                      </div>
+                      <div class="z2-map-grid">
+                        <div id="z2MtShadeSlots" class="z2-shade-slots"></div>
+                        <div id="z2MtTargetSwatches" class="z2-target-swatches"></div>
+                      </div>
+                    </div>
+
+                    <div class="z2-actions">
+                      <button type="button" class="btn small primary" id="z2MtStampBtn">Paint on Chunk</button>
+                      <button type="button" class="btn small" id="z2MtCloneEditBtn" title="Create an unshared 16×16 block + 4 fresh 8×8 tiles and open in Block/Tile editors">Clone &amp; Edit Block</button>
+                      <button type="button" class="btn small" id="z2MtReplaceBlockBtn" title="Overwrite the currently selected 16×16 block in Stage 3">Replace Active Block</button>
+                      <button type="button" class="btn small" id="z2MtAddBlockBtn" title="Add to Block Library and select it">+ Add to Blocks</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Mode B: Raw CHR Bank (8x8) -->
+                <div id="z2RawPane" class="z2-browser" hidden>
+                  <div class="z2-sheet-col">
+                    <div class="z2-sheet-scroll">
+                      <canvas id="z2BankCanvas" width="256" height="256"></canvas>
+                    </div>
+                    <div class="canvas-caption" id="z2HoverCaption">Click a tile or drag a rectangle (e.g. 2×2) to stamp</div>
+                  </div>
+                  <div class="z2-controls-col">
+                    <div class="z2-row">
+                      <span class="z2-lbl">Zone Maps</span>
+                      <div id="z2PresetChips" class="z2-chips"></div>
+                    </div>
+                    <div class="z2-row">
+                      <label class="inline-field z2-bank-field">
+                        <span>Bank</span>
+                        <select id="z2BankSelect"></select>
+                      </label>
+                      <label class="inline-field">
+                        <span>View</span>
+                        <select id="z2ViewModeSelect">
+                          <option value="nes" selected>Authentic NES</option>
+                          <option value="genesis">Genesis Preview</option>
+                        </select>
+                      </label>
+                      <label class="inline-field">
+                        <span>NES Palette</span>
+                        <select id="z2NesPalSelect"></select>
+                      </label>
+                      <label class="inline-field">
+                        <span>Zoom</span>
+                        <select id="z2ZoomSelect">
+                          <option value="2">2×</option>
+                          <option value="3" selected>3×</option>
+                          <option value="4">4×</option>
+                          <option value="5">5×</option>
+                        </select>
+                      </label>
+                      <label class="inline-field">
+                        <span>Import Scale</span>
+                        <select id="z2ImportScaleSelect" title="Nearest-neighbor scale when importing NES tiles to Genesis">
+                          <option value="1">1× (8px)</option>
+                          <option value="1.5">1.5× (12px)</option>
+                          <option value="2" selected>2× (16px)</option>
+                        </select>
+                      </label>
+                      <label class="inline-field">
+                        <span>Gen Line</span>
+                        <select id="z2PalLineSelect">
+                          <option value="0">Line 0</option>
+                          <option value="1">Line 1</option>
+                          <option value="2" selected>Line 2</option>
+                          <option value="3">Line 3</option>
+                        </select>
+                      </label>
+                    </div>
+                    <div class="z2-map-box">
+                      <div class="z2-map-head">
+                        <span>NES 2bpp → Genesis Colors</span>
+                        <div class="z2-map-tools">
+                          <label class="check-row"><input type="checkbox" id="z2Trans0"> 0 = Transp.</label>
+                          <button type="button" class="btn small" id="z2AutoRampBtn" title="Pick dark-to-light colors from the selected palette line">Auto Ramp</button>
+                        </div>
+                      </div>
+                      <div class="z2-map-grid">
+                        <div id="z2ShadeSlots" class="z2-shade-slots"></div>
+                        <div id="z2TargetSwatches" class="z2-target-swatches"></div>
+                      </div>
+                    </div>
+                    <div class="z2-stamp-row">
+                      <div class="z2-preview-box">
+                        <canvas id="z2StampPreview" width="96" height="96"></canvas>
+                        <div class="z2-preview-meta">
+                          <strong id="z2SelTitle">No tile selected</strong>
+                          <span class="muted" id="z2BudgetLine">Tiles: 0/1024 • Blocks: 0/1024</span>
+                        </div>
+                      </div>
+                      <div class="z2-actions">
+                        <button type="button" class="btn small primary" id="z2EnableStampBtn" disabled>Stamp Mode</button>
+                        <button type="button" class="btn small" id="z2ReplaceTileBtn" disabled title="Overwrite the currently selected 8×8 tile pixels in place">Replace Tile</button>
+                        <button type="button" class="btn small" id="z2NewTileBtn" disabled title="Append the selected 8×8 tile as a new tile slot">+ New Tile</button>
+                        <button type="button" class="btn small" id="z2NewBlockBtn" disabled title="Create a new 16×16 block from the selection">+ New Block</button>
+                        <button type="button" class="btn small" id="z2ClearStampBtn" disabled>Clear</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="tray-panel" id="tray-compare">
+              <div class="compare-wrap">
+                <div class="compare-card">
+                  <div class="compare-head">
+                    <strong>Modify Tile</strong>
+                    <div class="compare-pickers">
+                      <label class="inline-field">
+                        <span>Tile #</span>
+                        <input type="number" id="cmpModTileInput" min="0" value="0">
+                      </label>
+                      <button type="button" class="btn small" id="cmpUseActiveBtn" title="Sync to active 8×8 tile above">Use Active</button>
+                      <label class="inline-field">
+                        <span>Pal</span>
+                        <select id="cmpModPalSelect">
+                          <option value="0">0</option>
+                          <option value="1">1</option>
+                          <option value="2" selected>2</option>
+                          <option value="3">3</option>
+                        </select>
+                      </label>
+                    </div>
+                  </div>
+                  <canvas id="cmpModCanvas" width="192" height="192"></canvas>
+                  <div class="canvas-caption">Drag to paint directly • Right-click to pick color</div>
+                </div>
+
+                <div class="compare-mid">
+                  <button type="button" class="btn small primary" id="cmpCopyRefBtn" title="Copy reference tile pixels into the tile you're modifying">← Copy Ref</button>
+                  <label class="check-row"><input type="checkbox" id="cmpShowDiff"> Highlight Diff</label>
+                  <span class="muted compare-diff-stat" id="cmpDiffStat">0 px differ</span>
+                </div>
+
+                <div class="compare-card">
+                  <div class="compare-head">
+                    <strong>Reference Tile</strong>
+                    <div class="compare-pickers">
+                      <select id="cmpRefSource">
+                        <option value="tileset">Current Tileset</option>
+                        <option value="z2">Zelda II CHR Bank</option>
+                      </select>
+                      <label class="inline-field" id="cmpRefBankWrap" hidden>
+                        <span>Bank</span>
+                        <select id="cmpRefBankSelect"></select>
+                      </label>
+                      <label class="inline-field">
+                        <span>Tile #</span>
+                        <input type="number" id="cmpRefTileInput" min="0" value="0">
+                      </label>
+                      <label class="inline-field">
+                        <span>Pal</span>
+                        <select id="cmpRefPalSelect">
+                          <option value="0">0</option>
+                          <option value="1">1</option>
+                          <option value="2" selected>2</option>
+                          <option value="3">3</option>
+                        </select>
+                      </label>
+                    </div>
+                  </div>
+                  <canvas id="cmpRefCanvas" width="192" height="192"></canvas>
+                  <div class="canvas-caption" id="cmpRefCaption">Read-only reference view</div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- MODE 4: WORLD & CAMPAIGN ORDER -->
+      <!-- MODE 3: WORLD & CAMPAIGN ORDER -->
       <section class="mode-panel" id="mode-world">
         <div class="world-manager">
           <div class="world-col">

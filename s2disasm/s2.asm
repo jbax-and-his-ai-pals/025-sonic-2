@@ -14937,7 +14937,7 @@ LevelSize: zoneOrderedTable 2,8	; WrdArr_LvlSize
 ; --------------------------------------------------------------------------------------
 StartLocations: zoneOrderedTable 2,4	; WrdArr_StartLoc
 	; EHZ
-	zoneTableBinEntry	2, "startpos/EHZ_1.bin"	; Act 1
+	zoneTableBinEntry	2, "barba/studio/Start_EHZ_1.bin"	; Act 1
 	zoneTableBinEntry	2, "startpos/EHZ_2.bin"	; Act 2
 	; Zone 1
 	zoneTableBinEntry	2, "startpos/01_1.bin"	; Act 1
@@ -14976,7 +14976,7 @@ StartLocations: zoneOrderedTable 2,4	; WrdArr_StartLoc
 	zoneTableBinEntry	2, "startpos/CNZ_1.bin"	; Act 1
 	zoneTableBinEntry	2, "startpos/CNZ_2.bin"	; Act 2
 	; CPZ
-	zoneTableBinEntry	2, "startpos/CPZ_1.bin"	; Act 1
+	zoneTableBinEntry	2, "barba/studio/Start_CPZ_1.bin"	; Act 1
 	zoneTableBinEntry	2, "startpos/CPZ_2.bin"	; Act 2
 	; DEZ
 	zoneTableBinEntry	2, "startpos/DEZ_1.bin"	; Act 1
@@ -90134,7 +90134,7 @@ Off_Level: zoneOrderedOffsetTable 2,2
 
 ; These are all compressed in the Kosinski format.
 Level_Invalid:
-Level_EHZ1:	BINCLUDE	"level/layout/EHZ_1.kos"
+Level_EHZ1:	BINCLUDE	"barba/studio/Level_EHZ_1.kos"
 	even
 Level_EHZ2:	BINCLUDE	"level/layout/EHZ_2.kos"
 	even
@@ -90164,7 +90164,7 @@ Level_CNZ1:	BINCLUDE	"level/layout/CNZ_1.kos"
 	even
 Level_CNZ2:	BINCLUDE	"level/layout/CNZ_2.kos"
 	even
-Level_CPZ1:	BINCLUDE	"level/layout/CPZ_1.kos"
+Level_CPZ1:	BINCLUDE	"barba/studio/Level_CPZ_1.kos"
 	even
 Level_CPZ2:	BINCLUDE	"level/layout/CPZ_2.kos"
 	even
@@ -91025,7 +91025,7 @@ Off_Rings: zoneOrderedOffsetTable 2,2
 	zoneOffsetTableEntry.w  Rings_SCZ_2	; Act 2
     zoneTableEnd
 
-Rings_EHZ_1:	BINCLUDE	"level/rings/EHZ_1.bin"
+Rings_EHZ_1:	BINCLUDE	"barba/studio/Rings_EHZ_1.bin"
 Rings_EHZ_2:	BINCLUDE	"level/rings/EHZ_2.bin"
 Rings_Lev1_1:	BINCLUDE	"level/rings/01_1.bin"
 Rings_Lev1_2:	BINCLUDE	"level/rings/01_2.bin"
@@ -91049,7 +91049,7 @@ Rings_MCZ_1:	BINCLUDE	"level/rings/MCZ_1.bin"
 Rings_MCZ_2:	BINCLUDE	"level/rings/MCZ_2.bin"
 Rings_CNZ_1:	BINCLUDE	"level/rings/CNZ_1.bin"
 Rings_CNZ_2:	BINCLUDE	"level/rings/CNZ_2.bin"
-Rings_CPZ_1:	BINCLUDE	"level/rings/CPZ_1.bin"
+Rings_CPZ_1:	BINCLUDE	"barba/studio/Rings_CPZ_1.bin"
 Rings_CPZ_2:	BINCLUDE	"level/rings/CPZ_2.bin"
 Rings_DEZ_1:	BINCLUDE	"level/rings/DEZ_1.bin"
 Rings_DEZ_2:	BINCLUDE	"level/rings/DEZ_2.bin"
@@ -91124,7 +91124,7 @@ Off_Objects: zoneOrderedOffsetTable 2,2
 
 	; These things act as boundaries for the object layout parser, so it doesn't read past the end/beginning of the file
 	ObjectLayoutBoundary
-Objects_EHZ_1:	BINCLUDE	"barba/Objects_Grass_1.bin"
+Objects_EHZ_1:	BINCLUDE	"barba/studio/Objects_EHZ_1.bin"
 	ObjectLayoutBoundary
 
     if gameRevision=0
@@ -91183,7 +91183,7 @@ Objects_CNZ_2:	BINCLUDE	"level/objects/CNZ_2.bin"
     endif
 
 	ObjectLayoutBoundary
-Objects_CPZ_1:	BINCLUDE	"level/objects/CPZ_1.bin"
+Objects_CPZ_1:	BINCLUDE	"barba/studio/Objects_CPZ_1.bin"
 	ObjectLayoutBoundary
 Objects_CPZ_2:	BINCLUDE	"level/objects/CPZ_2.bin"
 	ObjectLayoutBoundary
